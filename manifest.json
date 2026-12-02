@@ -8,6 +8,7 @@
  "display": "standalone",
  "background_color": "#FAF7FE",
  "theme_color": "#5B21B6",
+ "shortcuts": [{"name":"تطبيقاتي","short_name":"تطبيقاتي","url":"1-apps.html"}],
  "icons": [
   {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
  ]
