@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="سبورة شروق">
 <title>سبورة شروق</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%238B5CF6'/%3E%3Ctext x='50' y='72' font-size='58' text-anchor='middle' fill='white'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
 <style>
 :root{
@@ -935,6 +937,13 @@ try{
 if(objs.length){ document.getElementById('zoomFit').click(); }
 window.addEventListener('beforeunload', saveNow);
 window.addEventListener('resize', function(){ applyView(); });
+
+/* offline: service worker scoped to this folder */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js', {scope:'./'}).catch(function(){});
+  });
+}
 })();
 </script>
 </body>
