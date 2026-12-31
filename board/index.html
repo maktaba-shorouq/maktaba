@@ -74,6 +74,17 @@ header{
   content:"اكتبي هنا…";color:#9b93b0;font-size:14px;position:absolute;inset:12px 13px auto auto;
   pointer-events:none;
 }
+/* text */
+.txt{
+  width:max-content;min-width:40px;min-height:1.35em;max-width:470px;
+  padding:3px 7px;border-radius:7px;white-space:pre-wrap;word-break:break-word;
+  line-height:1.6;text-align:right;cursor:move;outline:none;
+  font-family:inherit;
+}
+.txt.empty{min-width:80px}
+.txt[contenteditable="true"]{cursor:text}
+.txt.editing{background:rgba(139,92,246,.07);outline:1.5px dashed var(--rose);outline-offset:2px}
+
 /* shapes */
 .shape{box-shadow:0 2px 8px rgba(51,43,77,.06)}
 .shape.rect{border:3px solid;border-radius:10px}
@@ -206,7 +217,7 @@ header{
     <div class="big">🎨</div>
     <div class="t">سبورتك فاضية وجاهزة</div>
     <div class="s">
-      اختاري <b>ملاحظة</b> من الشريط تحت واضغطي عالكانفس.<br>
+      اختاري <b>ملاحظة</b> أو <b>كتابة T</b> من الشريط تحت واضغطي عالكانفس.<br>
       أو ارسمي بالسهم والقلم، وحرّكي أي شي بإيدك.
     </div>
   </div>
@@ -223,6 +234,9 @@ header{
     </button>
     <button data-tool="note" title="ملاحظة لاصقة" aria-label="ملاحظة لاصقة">
       <svg viewBox="0 0 24 24"><path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/></svg>
+    </button>
+    <button data-tool="text" title="كتابة" aria-label="كتابة">
+      <svg viewBox="0 0 24 24"><path d="M5 6h14"/><path d="M12 6v12.5"/><path d="M9 18.5h6"/></svg>
     </button>
     <button data-tool="rect" title="مستطيل" aria-label="مستطيل">
       <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5"/></svg>
@@ -267,6 +281,7 @@ header{
     <p class="sub">كل شي بتحفظ لحالها على جهازك — بدون حساب ولا اشتراك.</p>
     <ul>
       <li><b>ملاحظة:</b> اضغطي أداة الملاحظة بعدين اضغطي عالكانفس، واكتبي. لتعديل ملاحظة قديمة، دبل كليك عليها.</li>
+      <li><b>كتابة:</b> أداة «T» — اضغطي بأي مكان عاللوحة واكتبي زي الكيبورد. Enter بتعمل سطر جديد، والكتابة بتترتب لحالها من اليمين. دبل كليك لتعديل نص قديم.</li>
       <li><b>الأشكال والأسهم:</b> اختاري الأداة واسحبي إيدك عالكانفس.</li>
       <li><b>القلم:</b> ارسمي حر بإيدك أو بالفأرة.</li>
       <li><b>تحريك أي شي:</b> بأداة التحديد، اسحبي الشي لأي مكان.</li>
@@ -358,6 +373,17 @@ function noteEl(o){
   el.appendChild(t);
   return el;
 }
+function textEl(o){
+  var el=document.createElement('div');
+  el.className='obj txt'+(o.text?'':' empty');
+  el.style.left=o.x+'px'; el.style.top=o.y+'px';
+  el.style.fontSize=(o.fs||18)+'px';
+  el.style.color=o.color||inkColor;
+  el.dir='rtl';
+  el.dataset.id=o.id;
+  el.textContent=o.text||'';
+  return el;
+}
 function shapeEl(o){
   var el=document.createElement('div');
   el.className='obj shape '+(o.type==='ellipse'?'ellipse':'rect');
@@ -420,6 +446,7 @@ function strokeEl(o){
 function buildEl(o){
   var el;
   if(o.type==='note') el=noteEl(o);
+  else if(o.type==='text') el=textEl(o);
   else if(o.type==='rect'||o.type==='ellipse') el=shapeEl(o);
   else if(o.type==='arrow') el=arrowEl(o);
   else el=strokeEl(o);
@@ -432,6 +459,7 @@ function render(){
     var el=buildEl(objs[i]);
     world.appendChild(el);
     elMap[objs[i].id]=el;
+    if(objs[i].type==='text'){ objs[i].w=el.offsetWidth; objs[i].h=el.offsetHeight; }
   }
   hint.style.display = objs.length? 'none':'flex';
 }
@@ -550,6 +578,42 @@ function createNote(p, cx, cy){
   objs.push(o); render(); select(o.id); setTool('select'); scheduleSave();
   setTimeout(function(){ startEdit(o); },40);
 }
+function createText(p, cx, cy){
+  snapshot();
+  if(zoom<0.6){
+    var r=stage.getBoundingClientRect();
+    var nz=0.85;
+    pan.x=(cx-r.left)-p.x*nz;
+    pan.y=(cy-r.top)-p.y*nz;
+    zoom=nz; applyView();
+  }
+  var o={id:uid(),type:'text',x:Math.round(p.x),y:Math.round(p.y-14),text:'',color:inkColor,fs:18};
+  objs.push(o); render(); select(o.id); setTool('select'); scheduleSave();
+  setTimeout(function(){ startEditText(o); },40);
+}
+function startEditText(o){
+  var el=elMap[o.id]; if(!el) return;
+  snapshot();
+  el.classList.add('editing'); el.classList.remove('empty');
+  el.contentEditable='true'; el.dir='rtl';
+  el.focus();
+  try{
+    var r=document.createRange(); r.selectNodeContents(el); r.collapse(false);
+    var s2=window.getSelection(); s2.removeAllRanges(); s2.addRange(r);
+  }catch(err){}
+  function done(){
+    el.removeEventListener('blur',done);
+    el.contentEditable='false';
+    el.classList.remove('editing');
+    var txt=(el.innerText||'').replace(/\u00a0/g,' ').replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').replace(/^\n+|\n+$/g,'');
+    o.text=txt;
+    el.textContent=txt;
+    if(!txt.trim()){ removeObj(o.id); return; }
+    o.w=el.offsetWidth; o.h=el.offsetHeight;
+    scheduleSave();
+  }
+  el.addEventListener('blur',done);
+}
 function startEdit(o){
   var el=elMap[o.id]; if(!el) return;
   var t=el.querySelector('.note-text'); if(!t) return;
@@ -587,9 +651,9 @@ stage.addEventListener('pointerdown', function(e){
   var obj=hitEl? findObj(hitEl.dataset.id) : null;
   var p=toWorld(e.clientX,e.clientY);
 
-  if(isEditing() && hitEl && obj && obj.type==='note'){
-    var inside=hitEl.contains(document.activeElement);
-    if(!inside){ document.activeElement.blur(); }
+  if(isEditing()){
+    var ae=document.activeElement;
+    if(!ae || !hitEl || !hitEl.contains(ae)){ if(ae && ae.blur) ae.blur(); }
   }
 
   if(tool==='pan' || spaceDown || e.button===1){
@@ -615,6 +679,10 @@ stage.addEventListener('pointerdown', function(e){
   }
   if(tool==='note'){
     if(!obj) createNote(p, e.clientX, e.clientY);
+    return;
+  }
+  if(tool==='text'){
+    if(!obj) createText(p, e.clientX, e.clientY);
     return;
   }
   if(tool==='rect'||tool==='ellipse'){
@@ -682,10 +750,10 @@ function endPointer(e){
     if(Math.hypot(g.obj.x2-g.obj.x1,g.obj.y2-g.obj.y1)<14){ removeObj(g.obj.id); undoStack.pop(); updateHistBtns(); }
     else scheduleSave();
   }else if(g.kind==='move'){
-    if(!g.moved && e.pointerType==='touch' && g.obj && g.obj.type==='note'){
+    if(!g.moved && e.pointerType==='touch' && g.obj && (g.obj.type==='note'||g.obj.type==='text')){
       var now=Date.now();
       if(lastTap && lastTap.id===g.obj.id && now-lastTap.t<380){
-        lastTap=null; startEdit(g.obj);
+        lastTap=null; if(g.obj.type==='text') startEditText(g.obj); else startEdit(g.obj);
       }else{
         lastTap={id:g.obj.id,t:now};
       }
@@ -727,6 +795,7 @@ stage.addEventListener('dblclick', function(e){
   if(!hitEl) return;
   var o=findObj(hitEl.dataset.id);
   if(o && o.type==='note'){ e.preventDefault(); select(o.id); startEdit(o); }
+  else if(o && o.type==='text'){ e.preventDefault(); select(o.id); startEditText(o); }
 });
 
 /* wheel: pan, ctrl+wheel: zoom */
